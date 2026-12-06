@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+web/dist
+pb/pb_data
+.git
+.env
+.superpowers
+tests

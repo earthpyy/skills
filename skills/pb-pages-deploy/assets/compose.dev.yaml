@@ -1,0 +1,30 @@
+services:
+  pb:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: pb
+    ports:
+      - '8090:8090'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_URL: http://localhost:5173
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_TLS: 'false'
+    volumes:
+      - ./pb/pb_hooks:/pb/pb_hooks
+      - ./pb/pb_migrations:/pb/pb_migrations
+      - pb_data:/pb/pb_data
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - '8025:8025'
+
+volumes:
+  pb_data:

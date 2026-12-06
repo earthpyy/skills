@@ -1,0 +1,16 @@
+services:
+  app:
+    # Built and pushed by .github/workflows/ci.yml; the deploy pins IMAGE_TAG to the commit sha.
+    image: ghcr.io/{{GH_OWNER}}/{{GH_REPO}}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      # Loopback only: cloudflared on the host forwards the API hostname to http://localhost:{{PROD_PORT}}.
+      - '127.0.0.1:{{PROD_PORT}}:8090'
+    volumes:
+      - pb_data:/pb/pb_data
+
+volumes:
+  pb_data:

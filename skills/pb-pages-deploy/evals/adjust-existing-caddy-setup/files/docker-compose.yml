@@ -1,0 +1,15 @@
+services:
+  pocketbase:
+    build: .
+    restart: unless-stopped
+    ports:
+      - '8094:8090'
+    volumes:
+      - ./pb_data:/pb/pb_data
+  caddy:
+    image: caddy:2
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile

@@ -1,0 +1,14 @@
+{
+  "name": "club-booking",
+  "private": true,
+  "packageManager": "bun@1.3.8",
+  "type": "module",
+  "workspaces": ["web"],
+  "scripts": {
+    "dev": "bun run --filter web dev",
+    "build": "bun run --filter web build",
+    "lint": "bun --bun eslint .",
+    "format": "bun --bun prettier --check .",
+    "test": "bun test ./web/src ./pb/pb_hooks"
+  }
+}
