@@ -7,6 +7,8 @@ My personal Claude Code skills.
 | [brainless](skills/brainless) | `/brainless`: turn off the superpowers process gates for the session | Handmade |
 | [cap](skills/cap) | `/cap`: commit and push in one shot | Handmade |
 | [capm](skills/capm) | `/capm`: squash a small worktree change, push it straight to main, then finish-task | Handmade |
+| [capr](skills/capr) | `/capr`: commit, push and open a PR/MR assigned to me, linked to the task's issue | Handmade |
+| [capir](skills/capir) | `/capir`: create an issue for the change, then `/capr` against it | Handmade |
 | [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine | Handmade |
 | [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) | Handmade |
 | [start-task](skills/start-task) | Start a task in a new `.claude/worktrees/<branch>` worktree with env files copied in | Handmade |
