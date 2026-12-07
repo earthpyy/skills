@@ -1,6 +1,6 @@
 ---
 name: continue-elsewhere
-description: Use when the user runs /continue-elsewhere or asks for a handoff prompt to continue the current implementation on another machine (e.g. "give me a handoff prompt", "I'm switching to my other laptop", "write a prompt so I can pick this up elsewhere"). Checks that all work is committed and pushed (offering /cap if not), then prints a self-contained prompt that a fresh Claude session on the target machine can paste to resume exactly where this one left off, assuming ~/.superpowers specs and plans are already synced there.
+description: Writes a self-contained handoff prompt so a fresh Claude session on another machine can resume the current implementation exactly where this one stopped. It first makes sure every change is committed and pushed (offering /cap), then works out real progress against the ~/.superpowers spec and plan and captures decisions, gotchas and next steps. Use when the user runs /continue-elsewhere or says things like "give me a handoff prompt", "I'm switching to my other laptop", "write something I can paste on the other machine", "let me pick this up at home" or "wrap up so I can continue elsewhere". Not for summarizing a session for a human reader, and not for handing work to a subagent in this same session.
 ---
 
 # continue-elsewhere
@@ -21,9 +21,9 @@ git -C <repo> log --oneline @{u}..HEAD                            # unpushed com
 git -C <repo> remote get-url origin
 ```
 
-- **Uncommitted changes** (tracked or untracked files that belong to the work): list them and ask the user whether to run `/cap` (commit and push). If yes, invoke the `cap` skill. If no, continue, but put a prominent warning at the top of the prompt listing what is missing on the target machine.
-- **Clean tree but unpushed commits / no upstream**: ask whether to push (`git push`, or `git push -u origin <branch>` if no upstream). Same fallback if they decline.
-- Never commit or push without the user saying yes: they don't want automatic commits.
+- **Uncommitted changes** (tracked or untracked files that belong to the work): list them and ask the user whether to run `/cap` (commit and push). If yes, invoke the `cap` skill. If no, carry on, but put a prominent warning at the top of the prompt listing what will be missing on the target machine.
+- **Clean tree but unpushed commits, or no upstream**: ask whether to push (`git push`, or `git push -u origin <branch>` if there's no upstream). If they decline, use the same warning.
+- Ask before you commit or push anything. The user doesn't want automatic commits, and a handoff isn't a reason to make an exception. If you ask once about all the repos together, it's one interruption instead of several.
 
 Ignore files that clearly aren't part of the work (editor junk, `.env`), but mention any untracked file that looks like it matters (new source files, migrations).
 
