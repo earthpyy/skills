@@ -1,0 +1,80 @@
+---
+# Nightly backup with restic, to the bucket in group_vars. See __DOCS_PATH__.
+- name: Check the backup secrets are in the vault
+  ansible.builtin.assert:
+    that:
+      - backup_s3_endpoint_host | length > 0
+      - backup_s3_bucket | length > 0
+      - backup_s3_access_key_id | length > 0
+      - backup_s3_secret_access_key | length > 0
+      - backup_restic_password | length > 0
+      - backup_kuma_push_url | length > 0
+    fail_msg: >-
+      Backup is not configured. Add vault_backup_s3_access_key_id,
+      vault_backup_s3_secret_access_key, vault_backup_restic_password and
+      vault_backup_kuma_push_url to the vault (__DOCS_PATH__, "One-time setup").
+    quiet: true
+
+- name: Create the backup config directory
+  become: true
+  ansible.builtin.file:
+    path: /etc/__APP__-backup
+    state: directory
+    owner: root
+    group: "{{ ansible_user }}"
+    mode: "0750"
+
+# Readable by the deploy user the service runs as, writable only by root.
+- name: Write the backup config and restic credentials
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/__APP__-backup/{{ item }}"
+    owner: root
+    group: "{{ ansible_user }}"
+    mode: "0640"
+  loop:
+    - backup.conf
+    - restic.env
+  no_log: true
+
+- name: Create the dump directory
+  ansible.builtin.file:
+    path: "{{ backup_dump_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Install the backup script
+  become: true
+  ansible.builtin.copy:
+    src: backup.sh
+    dest: /usr/local/bin/__APP__-backup
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd service and timer
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: backup.service.j2, dest: __APP__-backup.service }
+    - { src: backup.timer.j2, dest: __APP__-backup.timer }
+
+# Pulled here so the first night's run does not depend on the registry being reachable.
+- name: Pull the restic and sqlite images
+  ansible.builtin.command: "docker pull {{ item }}"
+  loop: "{{ [backup_restic_image] + ([backup_sqlite_image] if backup_sqlite_files | length > 0 else []) }}"
+  changed_when: false
+
+- name: Enable the backup timer
+  become: true
+  ansible.builtin.systemd:
+    name: __APP__-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

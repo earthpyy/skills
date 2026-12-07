@@ -1,0 +1,47 @@
+---
+# Nightly backup to S3-compatible storage with restic. See __DOCS_PATH__.
+# The bucket and endpoint are set in group_vars, the secrets in the vault.
+
+# restic (and sqlite3, for SQLite sources) run as pinned container images; nothing is
+# installed on the host.
+backup_restic_image: restic/restic:__RESTIC_VERSION__
+backup_sqlite_image: keinos/sqlite3:__SQLITE_VERSION__
+
+# The compose project directory on the server.
+backup_app_dir: "__APP_DIR__"
+
+# The restic repository: s3:https://<endpoint host>/<bucket>/<path>
+backup_s3_endpoint_host: ""
+backup_s3_bucket: ""
+backup_restic_repository: "s3:https://{{ backup_s3_endpoint_host }}/{{ backup_s3_bucket }}/__APP__"
+# Recorded on every snapshot; forget only looks at this host's snapshots.
+backup_restic_host: __RESTIC_HOST__
+
+# What to back up. Leave a source empty to skip it. See the header of the backup script.
+backup_pg_service: "__PG_SERVICE__"
+backup_sqlite_service: "__SQLITE_SERVICE__"
+backup_sqlite_files: "__SQLITE_FILES__"
+backup_files: "__FILES__"
+
+# Retention, applied by `restic forget` after every backup. Prune and check run on Sundays.
+backup_keep_daily: 7
+backup_keep_weekly: 2
+backup_check_subset: 10%
+
+# systemd OnCalendar expression. The zone is explicit so the server's own TZ does not matter.
+backup_on_calendar: "*-*-* 02:00:00 Asia/Bangkok"
+
+# Egress proxy for the host's curl to Uptime Kuma, if the server has one. Point these at the
+# project's existing proxy variables in group_vars rather than repeating the values.
+backup_https_proxy: ""
+backup_no_proxy: ""
+
+# Where the dumps are written before upload; deleted after every run.
+backup_dump_dir: "{{ backup_app_dir }}/backup"
+
+# Secrets, from the vault
+backup_s3_access_key_id: ""
+backup_s3_secret_access_key: ""
+backup_restic_password: ""
+# Uptime Kuma push URL without the query string: https://<kuma>/api/push/<token>
+backup_kuma_push_url: ""

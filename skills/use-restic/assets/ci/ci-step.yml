@@ -1,0 +1,21 @@
+      # Add after the step that restarts the app, in the same deploy job (the tailnet is
+      # already joined there). Installs or updates the nightly restic backup; see __DOCS_PATH__.
+      - name: Install the backup timer
+        env:
+          SSH_TARGET: ${{ vars.SSH_USER }}@${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          RESTIC_PASSWORD: ${{ secrets.BACKUP_RESTIC_PASSWORD }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          KUMA_PUSH_URL: ${{ secrets.BACKUP_KUMA_PUSH_URL }}
+        run: |
+          SSH="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $SSH_TARGET"
+          tar -C backup -cf - . | $SSH "rm -rf '$DEPLOY_PATH/.backup' && mkdir -p '$DEPLOY_PATH/.backup' && tar -C '$DEPLOY_PATH/.backup' -xf -"
+          # Secrets go over stdin, never on the command line.
+          printf '%s\n' \
+            "RESTIC_PASSWORD=$RESTIC_PASSWORD" \
+            "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" \
+            "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY" \
+            "KUMA_PUSH_URL=$KUMA_PUSH_URL" |
+            $SSH "sudo -n bash '$DEPLOY_PATH/.backup/install.sh' '$DEPLOY_PATH' '$SSH_USER'"

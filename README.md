@@ -11,6 +11,7 @@ My personal Claude Code skills.
 | [capir](skills/capir) | `/capir`: create an issue for the change, then `/capr` against it | Handmade |
 | [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine | Handmade |
 | [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) | Handmade |
+| [use-restic](skills/use-restic) | Add nightly restic backups (Postgres, SQLite, files) to Spaces, via an Ansible role or the CI deploy job | Handmade |
 | [start-task](skills/start-task) | Start a task in a new `.claude/worktrees/<branch>` worktree with env files copied in | Handmade |
 | [finish-task](skills/finish-task) | Remove the task worktree and its branches after checking the work landed on main | Handmade |
 | [fixing-gitlab-issue](skills/fixing-gitlab-issue) | Implement a GitLab issue on a feature branch and summarize the change | Handmade |

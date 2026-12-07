@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# Read by /usr/local/bin/__APP__-backup. See __DOCS_PATH__.
+APP=__APP__
+APP_DIR={{ backup_app_dir | quote }}
+DUMP_DIR={{ backup_dump_dir | quote }}
+RESTIC_IMAGE={{ backup_restic_image | quote }}
+RESTIC_ENV_FILE=/etc/__APP__-backup/restic.env
+RESTIC_HOST={{ backup_restic_host | quote }}
+KEEP_DAILY={{ backup_keep_daily | quote }}
+KEEP_WEEKLY={{ backup_keep_weekly | quote }}
+CHECK_SUBSET={{ backup_check_subset | quote }}
+PG_SERVICE={{ backup_pg_service | quote }}
+SQLITE_SERVICE={{ backup_sqlite_service | quote }}
+SQLITE_FILES={{ backup_sqlite_files | quote }}
+SQLITE_IMAGE={{ backup_sqlite_image | quote }}
+FILES={{ backup_files | quote }}
+KUMA_PUSH_URL={{ backup_kuma_push_url | quote }}
