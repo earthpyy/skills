@@ -1,8 +1,8 @@
 ---
 name: fixing-gitlab-issue
-description: Implements a GitLab issue in the current repo. Reads the issue and its attachments, makes sure you're on a feature branch (creating one from the latest main if you're on main/master), implements the fix, builds and tests it, and stops with a summary of the changes so the user can decide what to do next. Use when the user runs /fixing-gitlab-issue or says things like "fix issue #123", "work on this GitLab issue", "implement <gitlab issue URL>" or "pick up ticket 45", whenever the issue lives on GitLab. It doesn't commit, push, open an MR or change issue labels.
+description: Implements a GitLab issue in the current repo. Reads the issue and its attachments, sets up a worktree and feature branch through start-task (or reuses the current feature branch), implements the fix, builds and tests it, and stops with a summary of the changes so the user can decide what to do next. Use when the user runs /fixing-gitlab-issue or says things like "fix issue #123", "work on this GitLab issue", "implement <gitlab issue URL>" or "pick up ticket 45", whenever the issue lives on GitLab. It doesn't commit, push, open an MR or change issue labels.
 argument-hint: <issue-number-or-url>
-allowed-tools: [Bash, Read, Edit, Write, Glob, Grep, Agent, ToolSearch, mcp__gitlab__get_work_item]
+allowed-tools: [Bash, Read, Edit, Write, Glob, Grep, Agent, ToolSearch, EnterWorktree, mcp__gitlab__get_work_item]
 ---
 
 # Fix GitLab Issue
@@ -20,15 +20,11 @@ The user provided: $ARGUMENTS
 
 Leave the issue's labels and status alone. The user moves cards on the board themselves.
 
-## 2. Get onto a feature branch
+## 2. Get into a worktree
 
-Check `git branch --show-current`.
+Follow the `start-task` skill with this issue: read its SKILL.md and do its steps. On `main`/`master`, it creates a worktree at `.claude/worktrees/<iid>-<short-desc>` from the latest origin default branch, copies the env files in, and moves the session there. On a feature branch or inside a worktree, it reuses what you're on. The issue was already chosen when this skill was invoked, so don't ask whether to make a worktree. Just do it.
 
-- **On `main` or `master`:** create a feature branch from the latest default branch.
-  - If `git status --porcelain` shows uncommitted changes, stop and ask what to do with them. Carrying unknown edits into the new branch, or losing them, would both be bad.
-  - `git fetch origin`, then `git checkout -b <iid>-<short-desc> origin/<default-branch>`. Name it in lowercase with hyphens, at most 60 characters, for example `123-fix-invoice-total-rounding`.
-  - Don't push it. Nothing goes to the remote until the user decides.
-- **On any other branch:** the user is already on a feature branch, so keep using it as it is, even if its name doesn't match the issue number. Don't fetch, rebase or create anything. Say which branch you're using.
+All later steps run inside that worktree.
 
 ## 3. Look at the attachments
 
@@ -55,7 +51,7 @@ Work out which parts of the project you touched, then run their build and any re
 
 End with a concise summary. Don't ask whether to commit or push. The user will say what's next.
 
-- **Issue:** `#<iid> <title>` and the branch you're on (created or reused)
+- **Issue:** `#<iid> <title>`, plus the branch and worktree path (created or reused)
 - **What changed:** a short list by file or area, saying what changed and why
 - **Build/tests:** what you ran and the result, including anything you couldn't run
 - **Open points:** assumptions you made, parts of the issue you didn't cover, or anything worth checking by hand (for example, a screen to click through)
