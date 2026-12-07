@@ -2,14 +2,15 @@
 
 My personal Claude Code skills.
 
-| Skill | What it does |
-| --- | --- |
-| [brainless](skills/brainless) | `/brainless`: turn off the superpowers process gates for the session |
-| [cap](skills/cap) | `/cap`: commit and push in one shot |
-| [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine |
-| [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) |
-| [agent-desktop](skills/agent-desktop), [agent-desktop-macos](skills/agent-desktop-macos) | Vendored from the agent-desktop CLI |
-| [rex](skills/rex) | Stub installed by `rex skill setup` |
+| Skill | What it does | Source |
+| --- | --- | --- |
+| [brainless](skills/brainless) | `/brainless`: turn off the superpowers process gates for the session | Handmade |
+| [cap](skills/cap) | `/cap`: commit and push in one shot | Handmade |
+| [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine | Handmade |
+| [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) | Handmade |
+| [agent-desktop](skills/agent-desktop) | Operate desktop apps through accessibility trees | [vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop) |
+| [agent-desktop-macos](skills/agent-desktop-macos) | macOS guide for agent-desktop | [vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop) |
+| [rex](skills/rex) | Drive the Rex terminal from the CLI | Rex CLI (`rex skill setup`) |
 
 ## Install
 
