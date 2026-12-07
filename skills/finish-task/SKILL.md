@@ -1,71 +1,71 @@
 ---
 name: finish-task
-description: Wraps up a task that start-task began. Checks that the current worktree's work has landed on the default branch (merged, cherry-picked, or MR/PR merged), warns and asks if anything would be lost, stops services started from the worktree, removes the worktree, deletes the local and origin branches, and fast-forwards main. Use when the user runs /finish-task or says "finish this task", "clean up this worktree", "done with this branch, remove it" or "the MR is merged, tidy up". Not for leaving a worktree temporarily, and not for bulk cleanup of many merged branches (use /clean_gone).
+description: Wraps up a task begun with start-task. Run from inside its worktree, it checks that the work has landed on the default branch (merged, cherry-picked, or MR/PR merged including squash), warns and asks if anything would be lost, stops docker services started from the worktree, removes the worktree, deletes the local and origin branches, and fast-forwards main. Use when the user runs /finish-task or says "finish this task", "the MR is merged, clean up", "done with this branch, remove the worktree" or "tidy up this worktree". Not for pausing a task or bulk cleanup of many merged branches (use /clean_gone).
 allowed-tools: [Bash, ExitWorktree, ToolSearch, AskUserQuestion]
 ---
 
 # Finish task
 
-This is the counterpart of `start-task`. Deleting a worktree and its branches can't be undone, so check first that nothing is lost, then clean up completely, leaving no stale branches, containers or worktrees behind.
+This is the counterpart of `start-task`. Deleting a worktree and its branches can't be undone, so first check that nothing would be lost. Then clean up completely, leaving no stale branches, containers or worktree folders behind.
 
 ## 1. Check what would be lost
 
-Run from inside the worktree:
+From inside the worktree, run the script from the skill's base directory:
 
 ```bash
-<this-skill-dir>/scripts/check-task.sh
+<skill-base-dir>/scripts/check-task.sh
 ```
 
-The script fetches origin and prints `key=value` lines. If it reports `error=not inside a linked worktree`, the session is in the main checkout. Say so and stop, because this skill only removes worktrees.
+It fetches origin and prints `key=value` lines without changing anything. If it reports `error=…`, say so and stop. Either the session is in the main checkout, which this skill never removes, or HEAD is detached.
 
-Then decide whether the work has **landed** on the default branch. Any of these counts:
-- `merged=yes`: the branch was merged normally
-- `unapplied_commits=0`: every commit was cherry-picked, or the patches are already there
-- `commits_ahead=0`: the branch never had its own commits
-- **its MR/PR was merged.** A squash merge creates a new commit, so neither git check sees it. Ask the forge:
-  - **GitLab:** `curl -sS --header "PRIVATE-TOKEN: $TOKEN" "https://<host>/api/v4/projects/<url-encoded-path>/merge_requests?source_branch=<branch>&state=merged"`, with `TOKEN=$(jq -r '.env.GITLAB_PERSONAL_ACCESS_TOKEN' "$CLAUDE_CONFIG_DIR/settings.json")`. Never print the token.
-  - **GitHub:** `gh pr list --head <branch> --state merged --json number,url`
+**Has the work landed on the default branch?** Any one of these is enough:
+- `merged=yes`: merged normally
+- `unapplied_commits=0`: every commit's patch is already on the default branch, for example cherry-picked
+- `commits_ahead=0`: the branch never had commits of its own
+- **its MR/PR was merged and covered `head_sha`.** A squash merge creates a new commit, so neither git check can see it. Ask the forge only if the checks above didn't settle it:
+  - **GitLab:** `curl -sS --header "PRIVATE-TOKEN: $TOKEN" "https://<host>/api/v4/projects/<url-encoded-path>/merge_requests?source_branch=<branch>&state=merged"`, with `TOKEN=$(jq -r '.env.GITLAB_PERSONAL_ACCESS_TOKEN' "$CLAUDE_CONFIG_DIR/settings.json")`. Never print the token. Compare each MR's `sha` with `head_sha`.
+  - **GitHub:** `gh pr list --head <branch> --state merged --json number,url,headRefOid`, and compare `headRefOid` with `head_sha`.
 
-  Only check the MR/PR when the git checks didn't already settle it.
+  If the merged MR/PR's head is older than `head_sha`, someone committed after the merge. Those later commits haven't landed, so treat them as unlanded.
 
-Things that block a silent delete:
+**What blocks a silent delete:**
 - the work hasn't landed
-- `uncommitted_files > 0`: those edits exist only in this worktree
-- the work hasn't landed and `unpushed_commits > 0`: those commits exist only on this machine
+- `uncommitted_files > 0`: those edits exist only in this folder
+- work that hasn't landed and also has `unpushed_commits > 0`: those commits exist only on this machine
 
-If any of these applies, show exactly what would be lost (the uncommitted files from `git status --short`, and the unlanded commits from `git log --oneline origin/<default>..HEAD`). Then ask with AskUserQuestion: "Delete anyway?" or "Cancel". On cancel, change nothing. If nothing blocks, carry on without asking. The user typed `/finish-task`, and a merged branch needs no second confirmation.
+If anything blocks, show exactly what would be lost: `git status --short` for the files, and `git log --oneline origin/<default>..HEAD` for the commits. Then ask with AskUserQuestion: "Delete anyway" or "Cancel". On cancel, change nothing and stop. If nothing blocks, go ahead without asking. The user already said `/finish-task`, and merged work needs no second confirmation.
 
 ## 2. Stop services started from the worktree
 
-Containers or dev servers left running from a deleted folder are hard to track down later.
+Containers left running from a deleted folder are hard to trace and keep their ports busy.
 
-- **Docker:** `docker compose ls --all --format json` lists projects with their `ConfigFiles`. For each project whose config file is under the worktree path, run `docker compose -p <name> down`. If the Docker socket is unreachable, Docker isn't running, so there's nothing to stop.
-- **Other processes:** `lsof -d cwd 2>/dev/null | grep "<worktree>"` shows processes running in the worktree. Interactive shells are usually the user's own terminal panes, so leave them. List any dev servers (node, bun, java, python…) and ask before stopping them, because you can't tell whether this session started them.
+- **Docker:** run `docker compose ls --all --format json`. For each project whose `ConfigFiles` sit under the worktree path, run `docker compose -p <name> down`. If the Docker socket is unreachable, nothing is running, so move on.
+- **Other processes:** `lsof -d cwd 2>/dev/null | grep "<worktree>"` shows what's running in the folder. Leave interactive shells alone, since they're usually the user's own terminal panes, and that includes this session's shell. If you see dev servers (node, bun, java, python…), list them and ask before stopping them, because you can't tell who started them.
 
 ## 3. Leave and remove the worktree
 
-1. Move the session out. Call `ExitWorktree` with `action: "keep"` (load it with ToolSearch if needed). If it reports that no worktree session is active, for example because the worktree came from an earlier session, `cd` to `main_checkout`. Removing the folder the session is standing in would break every later command.
-2. From the main checkout, run:
+1. **Get the session out first.** Removing the folder you're standing in breaks every later command. Call `ExitWorktree` with `action: "keep"`, loading it with ToolSearch if needed. If it says no worktree session is active (the worktree came from an earlier session), `cd` to `main_checkout` instead.
+2. **From `main_checkout`:**
    ```bash
-   git worktree remove <worktree>     # add --force only if the user accepted losing uncommitted files
+   git worktree remove <worktree>   # --force only if the user accepted losing uncommitted files
    git worktree prune
-   git branch -d <branch>             # use -D if it was squash-merged or the user said delete anyway
+   git branch -d <branch>           # -D when squash-merged or the user said delete anyway
    ```
-   `-d` refuses to delete a branch that isn't merged by git's own check. After a squash merge or an accepted warning, that refusal is expected, so use `-D`.
-3. If `remote_branch=yes`, run `git push origin --delete <branch>`. If the remote branch is already gone (for example, the MR deleted it), skip this step.
+   `-d` only deletes what git itself sees as merged. After a squash merge or an accepted warning, its refusal is expected, so use `-D`.
+3. **Origin branch:** if `remote_branch=yes`, run `git push origin --delete <branch>`. If the MR already deleted it, skip this step.
 
 ## 4. Update main
 
 - If the main checkout is on the default branch with a clean tree, run `git pull --ff-only`.
-- Otherwise, update the local default branch without checking it out: `git fetch origin <default>:<default>`. That fast-forwards it, or refuses if it has diverged.
+- Otherwise run `git fetch origin <default>:<default>`, which fast-forwards the local default branch without checking it out.
 
-A refusal just means local main has its own commits. Report it and don't force anything.
+If either refuses, local main has commits of its own. Report that and leave it alone. Never force-update it.
 
 ## 5. Report
 
-Keep it short:
+Keep it to a few lines:
 - the worktree removed
-- local and origin branch deleted, or "origin already gone"
+- branches deleted (local, and origin or "already gone")
 - services stopped
-- main updated to `<short sha>`, or why it wasn't
-- anything the user accepted losing, so it's on record
+- main now at `<short sha>`, or why it wasn't updated
+- anything the user accepted losing, so there's a record of it

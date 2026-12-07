@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# Create a worktree at <repo>/.claude/worktrees/<branch> on a new branch from the
-# latest origin/<default-branch>, then copy local-only (gitignored) env files into it.
-# Usage: create-worktree.sh <branch-name>
-# Prints the worktree path on the last line.
+# Create a worktree at <repo>/.claude/worktrees/<branch> and copy local-only
+# (gitignored) env files into it.
+#
+#   create-worktree.sh <branch>           new branch from the latest origin/<default>
+#   create-worktree.sh --resume <branch>  open an existing local or origin branch
+#
+# Exit 2 means the branch already exists (rerun with --resume to open it).
+# Progress goes to stderr; the last stdout line is the worktree path.
 set -euo pipefail
 
-branch="${1:?usage: create-worktree.sh <branch-name>}"
+resume=0
+if [ "${1:-}" = "--resume" ]; then resume=1; shift; fi
+branch="${1:?usage: create-worktree.sh [--resume] <branch-name>}"
+
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
-
-if git show-ref --verify --quiet "refs/heads/$branch"; then
-  echo "error: branch '$branch' already exists" >&2
-  exit 1
-fi
-
 git fetch --quiet origin
-default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-if [ -z "$default" ]; then
-  default="$(git remote show origin | sed -n 's/.*HEAD branch: //p')"
-fi
+
+has_local=0; has_remote=0
+git show-ref --verify --quiet "refs/heads/$branch" && has_local=1
+git show-ref --verify --quiet "refs/remotes/origin/$branch" && has_remote=1
 
 wt="$root/.claude/worktrees/$branch"
 if [ -e "$wt" ]; then
@@ -27,26 +28,47 @@ if [ -e "$wt" ]; then
 fi
 
 # keep worktrees out of the main checkout's git status, locally only
-exclude="$(git rev-parse --git-common-dir)/info/exclude"
 if ! git check-ignore -q ".claude/worktrees/x" 2>/dev/null; then
-  mkdir -p "$(dirname "$exclude")"
-  echo ".claude/worktrees/" >> "$exclude"
+  echo ".claude/worktrees/" >> "$(git rev-parse --git-common-dir)/info/exclude"
 fi
 
-git worktree add --quiet --no-track -b "$branch" "$wt" "origin/$default" >&2
+if [ "$resume" = 1 ]; then
+  if [ "$has_local" = 1 ]; then
+    git worktree add --quiet "$wt" "$branch" >&2
+    echo "opened existing local branch $branch" >&2
+  elif [ "$has_remote" = 1 ]; then
+    git worktree add --quiet --track -b "$branch" "$wt" "origin/$branch" >&2
+    echo "opened origin/$branch" >&2
+  else
+    echo "error: branch '$branch' not found locally or on origin" >&2
+    exit 1
+  fi
+else
+  if [ "$has_local" = 1 ] || [ "$has_remote" = 1 ]; then
+    where=$([ "$has_local" = 1 ] && echo locally || echo "on origin")
+    echo "error: branch '$branch' already exists $where (use --resume to open it)" >&2
+    exit 2
+  fi
+  default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
+  [ -n "$default" ] || default="$(git remote show origin | sed -n 's/.*HEAD branch: //p')"
+  git worktree add --quiet --no-track -b "$branch" "$wt" "origin/$default" >&2
+  echo "base: origin/$default" >&2
+fi
 
 # copy gitignored local files that a fresh worktree won't have
 copied=0
 while IFS= read -r f; do
   case "$f" in
-    .claude/worktrees/*|*/node_modules/*|node_modules/*) continue ;;
+    .claude/worktrees/*|node_modules/*|*/node_modules/*) continue ;;
   esac
   mkdir -p "$wt/$(dirname "$f")"
   cp -p "$f" "$wt/$f"
   echo "copied: $f" >&2
   copied=$((copied + 1))
 done < <(git ls-files --others --ignored --exclude-standard -- \
-  '.env' '.env.*' '**/.env' '**/.env.*' '.claude/settings.local.json')
+  '.env' '.env.*' '**/.env' '**/.env.*' \
+  '.envrc' '**/.envrc' '.dev.vars' '**/.dev.vars' \
+  '.claude/settings.local.json')
+echo "copied $copied local file(s)" >&2
 
-echo "base: origin/$default, copied $copied local file(s)" >&2
 echo "$wt"

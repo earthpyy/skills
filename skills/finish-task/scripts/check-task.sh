@@ -8,6 +8,11 @@ wt="$(git rev-parse --show-toplevel)"
 main_checkout="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 branch="$(git branch --show-current)"
 
+if [ -z "$branch" ]; then
+  echo "error=detached HEAD, no branch to finish"
+  exit 0
+fi
+
 echo "worktree=$wt"
 echo "main_checkout=$main_checkout"
 echo "branch=$branch"
@@ -22,6 +27,7 @@ default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null
 [ -n "$default" ] || default="$(git remote show origin | sed -n 's/.*HEAD branch: //p')"
 base="origin/$default"
 echo "default_branch=$default"
+echo "head_sha=$(git rev-parse HEAD)"
 echo "remote_url=$(git remote get-url origin)"
 
 # local changes that would be lost with the worktree

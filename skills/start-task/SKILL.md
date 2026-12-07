@@ -1,59 +1,63 @@
 ---
 name: start-task
-description: Starts a new feature or bug-fix task in its own git worktree. It names a short kebab-case branch from the request (prefixed with the issue number if there is one), creates the worktree at `.claude/worktrees/<branch>` from the latest origin default branch, copies gitignored env files in, and moves the session into it. Use when the user runs /start-task, says "start a new task", "new worktree for X", "spin up a worktree", or answers yes when asked whether to create a worktree for a feature or fix. Other skills such as fixing-gitlab-issue use it for their branch step. Not for simple questions or few-line edits.
-argument-hint: <what to do, or issue number/URL>
-allowed-tools: [Bash, EnterWorktree, ToolSearch, mcp__gitlab__get_work_item]
+description: Starts a feature or bug-fix task in its own git worktree. It names a short English kebab-case branch from the request (prefixed with the issue number when there is one), creates `.claude/worktrees/<branch>` from the latest origin default branch, copies gitignored env files in, and moves the session there. It can also reopen an existing branch in a worktree. Use when the user runs /start-task, says "start a new task", "new worktree for X", "spin up a worktree for issue 42", "continue branch X in a worktree", or says yes after being asked whether to use a worktree for a feature or fix. fixing-gitlab-issue uses it for its branch step. Not for questions or few-line edits.
+argument-hint: <what to do | issue number/URL | existing branch>
+allowed-tools: [Bash, EnterWorktree, ToolSearch, AskUserQuestion, mcp__gitlab__get_work_item]
 ---
 
 # Start task in a worktree
 
-Each task gets its own worktree, so parallel work never collides and the main checkout stays clean. Make the worktree, move the session into it, and then do the work there.
+Each task gets its own worktree, so parallel tasks never step on each other and the main checkout stays clean on the default branch. This skill only sets things up. Once the session is inside the worktree, carry on with the task itself.
 
 The user provided: $ARGUMENTS
 
-## 1. Check whether a new worktree is needed
+## 1. Decide whether a new worktree is needed
 
 Run `git branch --show-current` and `git rev-parse --git-dir`.
 
-- **Already on a feature branch, or already inside a worktree** (the git dir path contains `/worktrees/`): keep working where you are. Say which branch you're reusing and skip the rest of this skill. The user is mid-task, and a second worktree would split the work.
-- **Not in a git repo:** say so and stop.
+- **Already inside a worktree** (the git dir contains `/worktrees/`) **or on a feature branch:** keep working there. Say which branch you're on and skip the rest of this skill. The user is mid-task, and splitting the work across two worktrees causes confusion.
+- **Not a git repo:** say so and stop.
 - **On the default branch (`main`/`master`):** continue.
+
+If the main checkout has uncommitted changes, the user may have started on this task before deciding to use a worktree. Look at `git status --short`. If the changes look related to the task, ask whether to bring them along. If they say yes, `git stash push -u` here before step 3 and `git stash pop` inside the worktree after step 4. Otherwise leave them where they are, because they may belong to something else.
 
 ## 2. Name the branch
 
-Use the format `[<issue>-]<short-desc>`, for example `123-fix-invoice-rounding` or `add-csv-export`.
+The format is `[<issue>-]<short-desc>`, for example `123-fix-invoice-rounding` or `add-csv-export`.
 
-- **Issue number:** if the request has a GitLab or GitHub issue number or URL, prefix it.
-  - GitLab: fetch the title with `mcp__gitlab__get_work_item` (`full_path` from the origin remote or the URL, `iid` = the number).
-  - GitHub: `gh issue view <n> --json title -q .title`.
-  - Build the description from the title, not just the number. The title says what the branch is for.
-- **Description:** describe what is being done, in 2–5 words.
-  - Write it in English and kebab-case, using lowercase letters, digits and hyphens.
-  - If the title or request is in Thai or another language, translate the meaning. Don't transliterate.
-  - Keep the whole name at 50 characters or less.
-  - Leave out filler such as `feature-`, `task-` or `update-the-`.
+- **Issue number or URL:** prefix the number, and base the description on the issue title, since the title says what the work is.
+  - GitLab: `mcp__gitlab__get_work_item` with `full_path` (from the origin remote or the URL) and `iid`
+  - GitHub: `gh issue view <n> --json title -q .title`
+- **Description:** what is being done, in 2–5 words. Use English, lowercase letters, digits and hyphens. Translate Thai or any other language by meaning rather than transliterating. Keep the whole name to 50 characters or less. Drop filler such as `feature-`, `task-` or `the`.
+- **The user named an existing branch** ("continue `add-csv-export`"): use that name and go to step 3 with `--resume`.
 
-If the request is too vague to name, such as "start a task", ask what the task is. Don't create `misc-work`.
+If the request is too vague to name, ask what the task is rather than inventing something like `misc-work`.
 
 ## 3. Create the worktree
 
+Run the script from the skill's base directory:
+
 ```bash
-<this-skill-dir>/scripts/create-worktree.sh <branch>
+<skill-base-dir>/scripts/create-worktree.sh <branch>            # new task
+<skill-base-dir>/scripts/create-worktree.sh --resume <branch>   # existing branch
 ```
 
 The script does the following:
 - fetches origin
-- branches from `origin/<default>`, so the work starts from what's actually merged rather than from a stale local main
+- branches from `origin/<default>`, so the task starts from what is actually merged rather than from a stale local main
 - creates `.claude/worktrees/<branch>`
-- adds `.claude/worktrees/` to the repo's local `.git/info/exclude`
-- copies gitignored `.env*` and `.claude/settings.local.json` files, because a fresh worktree has none and the app wouldn't run without them
+- keeps that folder out of `git status` through `.git/info/exclude`
+- copies the gitignored `.env*`, `.envrc`, `.dev.vars` and `.claude/settings.local.json` files, because a fresh worktree has none and the app won't run without them
 
-It prints the worktree path on its last line. If it fails, for example because the branch already exists, report the error and ask. Don't pick a different name on your own.
+The last line it prints is the worktree path.
 
-## 4. Move the session into it
+- **Exit code 2:** the branch already exists, locally or on origin. Usually that means the task was started before, perhaps on another machine. Ask whether to reopen it with `--resume` or to choose a different name. Don't rename it silently.
+- **Any other failure:** report the error and stop.
 
-Call `EnterWorktree` with `path` set to the printed path. Load it with ToolSearch if it isn't loaded yet. This switches the whole session, not just one shell, so every later edit and command runs in the worktree.
+## 4. Move the session in
 
-Then report in one line: `Worktree ready: <branch> (from origin/<default>, copied N env files)`, and carry on with the task itself, if one was given, inside the worktree.
+Call `EnterWorktree` with `path` set to the printed path. Load it with ToolSearch first if needed. This moves the whole session, so every later edit, build and command runs in the worktree rather than in the main checkout.
 
-Don't push the branch. Leave that to the user or a later step such as `/cap`.
+Report in one line, for example: `Worktree ready: 123-fix-invoice-rounding (from origin/main, 2 env files copied)`. Then go on with the task. Dependencies such as `node_modules` aren't shared between worktrees, so install them the first time you need to build or run something.
+
+Don't push the branch. Pushing is up to the user or `/cap`.
