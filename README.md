@@ -9,6 +9,7 @@ My personal Claude Code skills.
 | [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine | Handmade |
 | [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) | Handmade |
 | [start-task](skills/start-task) | Start a task in a new `.claude/worktrees/<branch>` worktree with env files copied in | Handmade |
+| [finish-task](skills/finish-task) | Remove the task worktree and its branches after checking the work landed on main | Handmade |
 | [fixing-gitlab-issue](skills/fixing-gitlab-issue) | Implement a GitLab issue on a feature branch and summarize the change | Handmade |
 | [monitoring-gitlab-pipeline](skills/monitoring-gitlab-pipeline) | Watch the branch's GitLab pipeline and notify when it finishes | Handmade |
 | [agent-desktop](skills/agent-desktop) | Operate desktop apps through accessibility trees | [vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop) |
