@@ -2,8 +2,8 @@
 
 The SPA is hosted on Cloudflare Pages. PocketBase (API, hooks, migrations) runs on a VPS behind a Cloudflare Tunnel (cloudflared installed on the host). `.github/workflows/ci.yml` runs lint, format, unit tests and build on every PR and push. On a push to `main` it then:
 
-1. Builds the PocketBase image (`docker/Dockerfile` target `pb`) and pushes it to `ghcr.io/{{GH_OWNER}}/{{GH_REPO}}` as `:latest` and `:<sha>`.
-2. Joins the tailnet as an ephemeral `tag:pb` node and Tailscale-SSHes into the VPS. It runs `mkdir -p $DEPLOY_PATH`, uploads `compose.yaml`, logs in to GHCR with the run's token, then runs `docker compose pull && up -d` pinned to `:<sha>`.
+1. Builds the PocketBase image (`docker/Dockerfile` target `pb`) and pushes it to `ghcr.io/{{GH_OWNER}}/{{GH_REPO}}` as `:latest`.
+2. Joins the tailnet as an ephemeral `tag:pb` node and Tailscale-SSHes into the VPS. It runs `mkdir -p $DEPLOY_PATH`, uploads `compose.yaml`, logs in to GHCR with the run's token, then runs `docker compose pull && up -d` on `:latest`.
 3. Waits for `$PB_URL/api/health`.
 4. Builds the SPA with `VITE_PB_URL=$PB_URL` and deploys it to Pages with wrangler.
 

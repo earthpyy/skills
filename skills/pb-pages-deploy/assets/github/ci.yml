@@ -5,9 +5,10 @@ on:
   push:
     branches: [main]
 
+# A newer push to the same ref cancels the older run, so an older image can't be built or deployed over a newer one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -50,9 +51,7 @@ jobs:
           file: docker/Dockerfile
           target: pb
           push: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
+          tags: ${{ env.IMAGE }}:latest
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -81,7 +80,6 @@ jobs:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_TAG: ${{ github.sha }}
         run: |
           # Tailscale SSH authenticates by tailnet identity; the WireGuard tunnel already pins the host.
           SSH="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $SSH_TARGET"
@@ -90,7 +88,6 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | $SSH "set -e; cd '$DEPLOY_PATH'
             docker login ghcr.io -u '$GHCR_USER' --password-stdin
             trap 'docker logout ghcr.io >/dev/null' EXIT
-            export IMAGE_TAG='$IMAGE_TAG'
             docker compose pull
             docker compose up -d
             docker image prune -f"

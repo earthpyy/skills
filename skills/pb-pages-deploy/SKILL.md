@@ -13,18 +13,18 @@ The user runs several PocketBase + Vue/Bun projects and wants them all deployed 
 - **Frontend:** a static SPA built with Bun and deployed to Cloudflare Pages through wrangler, with `VITE_PB_URL` pointing at the public API origin. `web/public/_redirects` gives the SPA route fallback.
 - **One workflow, `.github/workflows/ci.yml`, with four jobs in this order:**
   1. `checks`: runs on every PR and push. It does setup-bun (version from `packageManager`), a bun cache, `bun install --frozen-lockfile`, then `bun run lint`, `format`, `test` and `build`.
-  2. `build-image`: runs only on a push to main. It builds the `pb` target with buildx and pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>`, using the GitHub Actions (`gha`) build cache.
-  3. `deploy-backend`: runs in the `production` environment. It joins the tailnet as an ephemeral `tag:pb` node, uploads `compose.yaml` over Tailscale SSH and logs in to GHCR with the job token over stdin, logging out on exit. It then runs `compose pull && up -d` with `IMAGE_TAG=<sha>`, prunes images and polls `$PB_URL/api/health`.
+  2. `build-image`: runs only on a push to main. It builds the `pb` target with buildx and pushes `ghcr.io/<owner>/<repo>:latest` (the only tag), using the GitHub Actions (`gha`) build cache.
+  3. `deploy-backend`: runs in the `production` environment. It joins the tailnet as an ephemeral `tag:pb` node, uploads `compose.yaml` over Tailscale SSH and logs in to GHCR with the job token over stdin, logging out on exit. It then runs `compose pull && up -d` on `:latest`, prunes images and polls `$PB_URL/api/health`.
   4. `deploy-frontend`: runs in `production` and needs `deploy-backend`. It builds with `VITE_PB_URL=$PB_URL` and runs `wrangler pages deploy`.
 
-  The backend goes before the frontend so a new UI never meets old migrations. PR runs cancel each other, but deploys never do: they use the `deploy-production` group with `cancel-in-progress: false`.
+  The backend goes before the frontend so a new UI never meets old migrations. A newer push to the same ref always cancels the older run (workflow-level `cancel-in-progress: true`, on main too), so an older image can never be built or deployed over a newer one when everything rides on `:latest`. The deploy job also keeps its `deploy-production` group with `cancel-in-progress: false`, so two deploys never overlap.
 - **No source checkout on the VPS.** CI writes `compose.yaml` into `$DEPLOY_PATH`. The `.env` there is created by hand once and never overwritten.
 
 ## File naming conventions
 
 | Purpose | Path | Notes |
 | --- | --- | --- |
-| Prod compose (pulled image) | `compose.yaml` | service `app`, `image: ghcr.io/...:${IMAGE_TAG:-latest}`, optional `.env` |
+| Prod compose (pulled image) | `compose.yaml` | service `app`, `image: ghcr.io/...:latest`, optional `.env` |
 | Local dev stack | `compose.dev.yaml` | builds `pb` target, `8090:8090`, Mailpit `8025`, mounts hooks + migrations |
 | API test stack | `compose.test.yaml` | `name: <project>-test`, `<PROD_PORT>:8090`, Mailpit `8026:8025`, tmpfs pb_data |
 | Image | `docker/Dockerfile` | targets `web` (oven/bun), `pb` (alpine + pinned PocketBase), `app` (pb + SPA in pb_public) |
@@ -79,7 +79,8 @@ Don't overwrite first. Compare what exists with the conventions above and show t
 - a missing job, or jobs in the wrong order (frontend before backend)
 - a port bound to `0.0.0.0` or the wrong 809x
 - a Caddy/nginx service or Caddyfile to delete
-- `latest`-only deploys with no sha pin
+- extra `:<sha>` tags or an `IMAGE_TAG` pin (this setup uses `:latest` only)
+- `cancel-in-progress` limited to PRs, which lets an older main run race a newer one
 - a GHCR password passed on the command line
 - Node/pnpm setup where Bun is expected
 - an unpinned PocketBase version
