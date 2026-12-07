@@ -8,17 +8,17 @@ My personal Claude Code skills.
 | [cap](skills/cap) | `/cap`: commit and push in one shot |
 | [continue-elsewhere](skills/continue-elsewhere) | Write a handoff prompt to resume work on another machine |
 | [pb-pages-deploy](skills/pb-pages-deploy) | CI/CD for PocketBase + Bun SPA projects (GHCR, Tailscale VPS, Cloudflare Pages) |
+| [agent-desktop](skills/agent-desktop), [agent-desktop-macos](skills/agent-desktop-macos) | Vendored from the agent-desktop CLI |
+| [rex](skills/rex) | Stub installed by `rex skill setup` |
 
 ## Install
 
-chezmoi clones this repo to `~/Repositories/earthpyy-skills` (see `.chezmoiexternal.toml` in the dotfiles repo). Each skill is symlinked into a Claude profile's skills folder:
+chezmoi clones this repo to `~/Repositories/earthpyy-skills` (through `.chezmoiexternal.toml` in the dotfiles repo) and symlinks a profile's whole skills folder to `skills/`:
 
-```sh
-for p in personal cdm; do
-  for s in ~/Repositories/earthpyy-skills/skills/*/; do
-    ln -sfn "${s%/}" ~/.cloak/profiles/$p/skills/"$(basename "$s")"
-  done
-done
+```
+~/.cloak/profiles/personal/skills -> ~/Repositories/earthpyy-skills/skills
 ```
 
-The profile skills folders live in Dropbox, so the symlinks sync to every machine. Each machine only needs the clone at the same path.
+To add a skill, create `skills/<name>/SKILL.md`, commit and push. Other machines get it on the next `chezmoi update`.
+
+`skills/synced/` and `skills/.trash/` belong to claude.ai skill sync and are ignored by git.
