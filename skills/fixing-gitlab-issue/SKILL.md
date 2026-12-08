@@ -57,3 +57,15 @@ End with a concise summary. Don't ask whether to commit or push. The user will s
 - **Open points:** assumptions you made, parts of the issue you didn't cover, or anything worth checking by hand (for example, a screen to click through)
 
 Leave the changes uncommitted in the working tree.
+
+## 7. Open the diff in tuicr
+
+When running in Rex (`$REX_BLOCK` is set), after the summary, open the uncommitted diff in tuicr in a split to the right of your pane, started in the worktree. First close any earlier pane labeled `tuicr` in your window, so only one stays open:
+
+```sh
+win=$(rex block inspect "$REX_BLOCK" --json | jq -r .block.window_id)
+rex block ls --json | jq -r --arg w "$win" '.blocks[] | select(.label=="tuicr" and .window_id==$w) | .block_id' | xargs -n1 rex block close
+rex split -b "$REX_BLOCK" --split=right --focus=false --label tuicr --cwd "<worktree-path>" --shell=none -- "$HOME/.local/bin/tuicr" -w
+```
+
+Outside Rex, skip this step.
