@@ -49,7 +49,9 @@ The script does the following:
 - keeps that folder out of `git status` through `.git/info/exclude`
 - copies the gitignored `.env*`, `.envrc`, `.dev.vars` and `.claude/settings.local.json` files, because a fresh worktree has none and the app won't run without them
 
-The last line it prints is the worktree path.
+The last line it prints is the worktree path. Its stderr lists every env file: `copied:` for gitignored ones it copied, `tracked (already in worktree):` for ones committed to the repo, which the checkout already brought along.
+
+Don't copy env files into the worktree by hand afterwards. If the script didn't mention a file, either it doesn't exist in the main checkout or it doesn't match the patterns; check with `ls` on an absolute path before doing anything. A hand copy with a relative path lands in whatever subdirectory the shell happens to be in (e.g. `django/.env` instead of `.env`) and shows up as an untracked file.
 
 - **Exit code 2:** the branch already exists, locally or on origin. Usually that means the task was started before, perhaps on another machine. Ask whether to reopen it with `--resume` or to choose a different name. Don't rename it silently.
 - **Any other failure:** report the error and stop.
@@ -57,6 +59,11 @@ The last line it prints is the worktree path.
 ## 4. Move the session in
 
 Call `EnterWorktree` with `path` set to the printed path. Load it with ToolSearch first if needed. This moves the whole session, so every later edit, build and command runs in the worktree rather than in the main checkout.
+
+Once inside, the session is isolated to the worktree and the harness refuses git commands it can't verify stay there. Keep git commands plain and separate:
+
+- Don't chain `cd` with git (`cd .. && git status`), and don't mix git into long `;`/`&&` pipelines. Run each git command on its own.
+- The shell's working directory persists between commands, so after `cd`-ing into a subproject (e.g. `django/`) use absolute paths for file operations, or `cd` back to the worktree root in its own command first.
 
 Report in one line, for example: `Worktree ready: 123-fix-invoice-rounding (from origin/main, 2 env files copied)`. Then go on with the task. Dependencies such as `node_modules` aren't shared between worktrees, so install them the first time you need to build or run something.
 

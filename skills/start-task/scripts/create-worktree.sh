@@ -55,6 +55,16 @@ else
   echo "base: origin/$default" >&2
 fi
 
+env_globs=('.env' '.env.*' '**/.env' '**/.env.*'
+  '.envrc' '**/.envrc' '.dev.vars' '**/.dev.vars'
+  '.claude/settings.local.json')
+
+# env files committed to the repo come with the checkout; say so, so nobody
+# copies them in by hand
+while IFS= read -r f; do
+  echo "tracked (already in worktree): $f" >&2
+done < <(git -C "$wt" ls-files -- "${env_globs[@]}")
+
 # copy gitignored local files that a fresh worktree won't have
 copied=0
 while IFS= read -r f; do
@@ -65,10 +75,7 @@ while IFS= read -r f; do
   cp -p "$f" "$wt/$f"
   echo "copied: $f" >&2
   copied=$((copied + 1))
-done < <(git ls-files --others --ignored --exclude-standard -- \
-  '.env' '.env.*' '**/.env' '**/.env.*' \
-  '.envrc' '**/.envrc' '.dev.vars' '**/.dev.vars' \
-  '.claude/settings.local.json')
+done < <(git ls-files --others --ignored --exclude-standard -- "${env_globs[@]}")
 echo "copied $copied local file(s)" >&2
 
 echo "$wt"
