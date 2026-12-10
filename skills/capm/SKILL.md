@@ -1,6 +1,6 @@
 ---
 name: capm
-description: Like /cap, but lands the work directly on main with no MR/PR. From a task worktree or feature branch it squashes the branch's commits and uncommitted changes into one commit, rebases onto the latest origin/main, pushes to main, then runs finish-task to remove the worktree and branches. Use when the user runs /capm or says "push this straight to main", "skip the PR, it's tiny", "commit to main directly" or "no MR needed, just land it" while on a feature branch or in a worktree. Not for work that needs review, and not when already on main (use /cap).
+description: Like /cap, but lands the work directly on main with no MR/PR. From a task worktree or feature branch it squashes the branch's commits and uncommitted changes into one commit, rebases onto the latest origin/main, pushes to main, then runs finish-task to remove the worktree and branches. Use when the user runs /capm or says "push this straight to main", "skip the PR, it's tiny", "commit to main directly" or "no MR needed, just land it" while on a feature branch or in a worktree. On main it hands off to /cap. Not for work that needs review.
 allowed-tools: [Bash, Skill, ExitWorktree, ToolSearch, AskUserQuestion]
 ---
 
@@ -15,7 +15,7 @@ The user typed `/capm` because the change is too small to deserve an MR. Land it
 - `git log --oneline origin/<default>..HEAD`: the branch's own commits
 
 Stop and redirect in these cases:
-- **On the default branch already:** say "Already on <default>, use /cap" and stop.
+- **On the default branch already:** there's nothing to squash or clean up, so run the `cap` skill instead and stop following this one. Don't ask first.
 - **Nothing to land** (no changes and no commits of its own): say so in one line and stop.
 
 **Size check.** This shortcut skips review, so it's only meant for small changes. If the combined change (`git diff origin/<default>` plus any untracked files) touches more than about 10 files or 200 lines, or includes database migrations, CI config or dependency lockfiles, ask once: "This is bigger than a quick fix. Push straight to main anyway?" Stop on no.
